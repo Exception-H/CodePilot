@@ -78,6 +78,7 @@
 | `gemini-image` | gemini-image | `https://generativelanguage.googleapis.com/v1beta/models?key=…` |
 | `openai-image` | openai-image | `${baseUrl}/v1/models` |
 | 任何 `protocol: 'openai-compatible'` 的预设 | openai-compatible | `${baseUrl}/v1/models` |
+| `openai-responses` | openai-responses | `${baseUrl}/models`（Responses 调用走 `${baseUrl}/responses`） |
 
 ### 类别 B — 实验性 / 需特殊条件（probe = `experimental`）
 
@@ -224,7 +225,7 @@
 {
   providerId, providerName, presetKey,
   classification: 'api' | 'experimental' | 'unsupported',
-  protocol: 'openai-compatible' | 'anthropic' | 'gemini' | 'ollama' | …,
+  protocol: 'openai-compatible' | 'openai-responses' | 'anthropic' | 'gemini' | 'ollama' | …,
   endpoint?, ok?, modelCount?, sampleModels?, error?, notes?, suggestedFallback?, durationMs?,
   diff: Array<{
     modelId: string,
@@ -267,7 +268,7 @@ UI 应当只挑用户实际想动的 `diff` 条目（默认 `new + will-update +
 |---|---|---|
 | `claude_code_ready` | 可通过 Claude Code SDK / Anthropic-compatible env 稳定使用 | Anthropic 官方、已验证 Claude Code 兼容服务 |
 | `claude_code_experimental` | 理论兼容,但 tool calling / thinking / model alias / timeout 可能不完整 | Anthropic-compatible relay、部分 Coding Plan |
-| `codepilot_only` | 可由 CodePilot Runtime 管理,不应进入 Claude Code 路径 | OpenAI-compatible、Gemini、部分 OpenRouter / Relay、本地 Ollama |
+| `codepilot_only` | 可由 CodePilot Runtime 管理,不应进入 Claude Code 路径 | OpenAI-compatible、OpenAI Responses、Gemini、部分 OpenRouter / Relay、本地 Ollama |
 | `media_only` | 图片、视频、embedding 等非聊天模型服务 | image/video provider |
 | `unknown` | 自定义 base URL 或未验证网关 | manual provider |
 

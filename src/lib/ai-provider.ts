@@ -190,9 +190,18 @@ function createLanguageModel(config: AiSdkConfig, isThirdPartyProxy: boolean): L
     }
 
     case 'openai': {
-      // OpenAI OAuth (Codex API) — use custom fetch to rewrite URL + inject auth
-      // Pattern from opencode-dev's codex.ts plugin
       if (config.useResponsesApi) {
+        if (config.apiKey) {
+          const openai = createOpenAI({
+            apiKey: config.apiKey,
+            baseURL: config.baseUrl,
+            ...(hasHeaders ? { headers: config.headers } : {}),
+          });
+          return openai.responses(config.modelId);
+        }
+
+        // OpenAI OAuth (Codex API) — use custom fetch to rewrite URL + inject auth
+        // Pattern from opencode-dev's codex.ts plugin
         // Phase 5b round-7 fix (2026-05-18) — per-fetch token refresh.
         // Pre-fix this captured `getOAuthCredentialsSync()` at model-
         // creation time AND stored `accessToken` / `accountId` in

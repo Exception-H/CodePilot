@@ -3,6 +3,7 @@ import { getAllProviders, createProvider, getSetting, seedCatalogModelsIfEmpty }
 import {
   getEffectiveProviderProtocol,
   isValidProtocol,
+  VALID_PROTOCOLS,
   isOpenRouterProviderRecord,
   getCatalogDefaultModelsForRecord,
 } from '@/lib/provider-catalog';
@@ -76,9 +77,7 @@ export async function POST(request: NextRequest) {
     if (body.protocol !== undefined && body.protocol !== '' && !isValidProtocol(body.protocol)) {
       return NextResponse.json<ErrorResponse>(
         {
-          error: `Unknown protocol '${body.protocol}'. Supported protocols: ${[...[...new Set([
-            'anthropic', 'openai-compatible', 'openrouter', 'bedrock', 'vertex', 'google', 'gemini-image', 'openai-image',
-          ])]].join(', ')}.`,
+          error: `Unknown protocol '${body.protocol}'. Supported protocols: ${[...VALID_PROTOCOLS].join(', ')}.`,
           code: 'INVALID_PROTOCOL',
         },
         { status: 400 }
@@ -107,6 +106,16 @@ export async function POST(request: NextRequest) {
         {
           error: 'Anthropic-protocol providers must specify a base URL (use https://api.anthropic.com for the official API, or your third-party endpoint)',
           code: 'ANTHROPIC_BASE_URL_REQUIRED',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (effectiveProtocol === 'openai-responses' && !body.base_url?.trim()) {
+      return NextResponse.json<ErrorResponse>(
+        {
+          error: 'OpenAI Responses providers must specify a base URL',
+          code: 'OPENAI_RESPONSES_BASE_URL_REQUIRED',
         },
         { status: 400 }
       );

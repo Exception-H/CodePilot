@@ -14,7 +14,7 @@
  *   anthropic protocol + meta.claudeCodeVerified   → claude_code_verified
  *   anthropic protocol w/ any other preset         → claude_code_experimental
  *   openrouter Anthropic Skin (no /v1)             → openrouter_anthropic_skin
- *   openrouter OpenAI Skin (/v1) / openai-compat / google chat → codepilot_only
+ *   openrouter OpenAI Skin (/v1) / openai-compat / OpenAI Responses / google chat → codepilot_only
  *   no matched preset                              → unknown
  */
 import type { ApiProvider, ProviderRuntimeCompat, ModelRuntimeCompat } from '@/types';
@@ -90,7 +90,7 @@ export function getProviderCompat(record: ProviderCompatRecord): ProviderRuntime
       ? 'openrouter_anthropic_skin'
       : 'codepilot_only';
   }
-  if (preset.protocol === 'openai-compatible' || preset.protocol === 'google') {
+  if (preset.protocol === 'openai-compatible' || preset.protocol === 'openai-responses' || preset.protocol === 'google') {
     return 'codepilot_only';
   }
   return 'unknown';

@@ -497,7 +497,7 @@ export interface AiSdkConfig {
   headers: Record<string, string>;
   /** Extra env vars to inject into process.env before SDK call */
   processEnvInjections: Record<string, string>;
-  /** Use OpenAI Responses API instead of Chat Completions (for Codex API) */
+  /** Use OpenAI Responses API instead of Chat Completions */
   useResponsesApi?: boolean;
 }
 
@@ -732,6 +732,18 @@ export function toAiSdkConfig(
         modelId,
         headers,
         processEnvInjections,
+      };
+
+    case 'openai-responses':
+      return {
+        sdkType: 'openai',
+        apiKey: provider?.api_key || undefined,
+        authToken: undefined,
+        baseUrl: provider?.base_url || undefined,
+        modelId,
+        headers,
+        processEnvInjections,
+        useResponsesApi: true,
       };
 
     case 'bedrock':

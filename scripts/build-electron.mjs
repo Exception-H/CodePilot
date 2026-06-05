@@ -13,9 +13,17 @@ function resolveStandaloneSymlinks() {
     const stat = fs.lstatSync(fullPath);
     if (stat.isSymbolicLink()) {
       const target = fs.readlinkSync(fullPath);
-      const resolved = path.resolve(standaloneModules, target);
+      const resolved = fs.realpathSync.native(fullPath);
       if (fs.existsSync(resolved)) {
-        fs.rmSync(fullPath, { recursive: true, force: true });
+        if (path.resolve(resolved) === path.resolve(fullPath)) {
+          console.warn(`Skipping self-referential symlink: ${entry} -> ${target}`);
+          continue;
+        }
+        try {
+          fs.unlinkSync(fullPath);
+        } catch {
+          fs.rmdirSync(fullPath);
+        }
         fs.cpSync(resolved, fullPath, { recursive: true });
         console.log(`Resolved symlink: ${entry} -> ${target}`);
       }

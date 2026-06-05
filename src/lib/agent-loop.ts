@@ -71,6 +71,30 @@ export interface AgentLoopOptions {
   onRuntimeStatusChange?: (status: string) => void;
 }
 
+interface StepUsageLite {
+  inputTokens?: number;
+  outputTokens?: number;
+  inputTokenDetails?: {
+    cacheReadTokens?: number;
+    cacheWriteTokens?: number;
+  };
+}
+
+export function accumulateStepUsage(total: TokenUsage, usage: StepUsageLite): void {
+  total.input_tokens += usage.inputTokens || 0;
+  total.output_tokens += usage.outputTokens || 0;
+
+  const cacheRead = usage.inputTokenDetails?.cacheReadTokens;
+  if (typeof cacheRead === 'number' && cacheRead > 0) {
+    total.cache_read_input_tokens = (total.cache_read_input_tokens || 0) + cacheRead;
+  }
+
+  const cacheWrite = usage.inputTokenDetails?.cacheWriteTokens;
+  if (typeof cacheWrite === 'number' && cacheWrite > 0) {
+    total.cache_creation_input_tokens = (total.cache_creation_input_tokens || 0) + cacheWrite;
+  }
+}
+
 // ── Constants ───────────────────────────────────────────────────
 
 const DEFAULT_MAX_STEPS = 50;
@@ -421,8 +445,7 @@ export function runAgentLoop(options: AgentLoopOptions): ReadableStream<string> 
             // onStepFinish: token tracking per step
             onStepFinish: ({ usage: stepUsage, finishReason, toolCalls }) => {
               if (stepUsage) {
-                totalUsage.input_tokens += stepUsage.inputTokens || 0;
-                totalUsage.output_tokens += stepUsage.outputTokens || 0;
+                accumulateStepUsage(totalUsage, stepUsage as StepUsageLite);
               }
               // Emit step progress for frontend token display
               controller.enqueue(formatSSE({

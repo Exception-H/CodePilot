@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { VENDOR_PRESETS, PresetSchema, getDefaultModelsForProvider, getEffectiveProviderProtocol, isValidProtocol } from '../../lib/provider-catalog';
+import { VENDOR_PRESETS, PresetSchema, getDefaultModelsForProvider, getEffectiveProviderProtocol, isValidProtocol, findMatchingPresetForRecord } from '../../lib/provider-catalog';
 
 describe('Preset Schema Validation', () => {
   for (const preset of VENDOR_PRESETS) {
@@ -12,8 +12,8 @@ describe('Preset Schema Validation', () => {
         }
       });
 
-      it('has at least one default model (or is volcengine/ollama)', () => {
-        if (preset.key === 'volcengine' || preset.key === 'ollama') return;
+      it('has at least one default model (or requires user-provided model names)', () => {
+        if (preset.key === 'volcengine' || preset.key === 'ollama' || preset.key === 'openai-responses') return;
         assert.ok(preset.defaultModels.length > 0, `Preset ${preset.key} expected at least one default model`);
       });
 
@@ -264,7 +264,7 @@ describe('getDefaultModelsForProvider — provider-catalog flow', () => {
     // in the DB. If the Protocol union grows, this test will naturally
     // pair with the VALID_PROTOCOLS set update in provider-catalog.ts.
     const members: string[] = [
-      'anthropic', 'openai-compatible', 'openrouter',
+      'anthropic', 'openai-compatible', 'openai-responses', 'openrouter',
       'bedrock', 'vertex', 'google', 'gemini-image', 'openai-image',
     ];
     for (const m of members) {
@@ -299,6 +299,30 @@ describe('getDefaultModelsForProvider — provider-catalog flow', () => {
     assert.ok(
       imageModels.some(m => /^gpt-image/i.test(m.modelId)),
       'openai-image at the canonical URL must still return GPT Image models',
+    );
+  });
+
+  it('OpenAI Responses and GPT Image sharing /v1 stay separated by provider_type', () => {
+    assert.equal(
+      findMatchingPresetForRecord({
+        provider_type: 'openai-responses',
+        base_url: 'https://api.openai.com/v1',
+      })?.key,
+      'openai-responses',
+    );
+    assert.equal(
+      findMatchingPresetForRecord({
+        provider_type: 'openai-image',
+        base_url: 'https://api.openai.com/v1',
+      })?.key,
+      'openai-image',
+    );
+    assert.notEqual(
+      findMatchingPresetForRecord({
+        provider_type: 'custom',
+        base_url: 'https://api.openai.com/v1',
+      })?.key,
+      'openai-responses',
     );
   });
 

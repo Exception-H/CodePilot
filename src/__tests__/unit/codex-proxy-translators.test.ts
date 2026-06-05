@@ -675,6 +675,25 @@ describe('translateNonStreamResponse — ai-sdk result → Responses JSON body',
     assert.equal(body.usage.output_tokens, 22);
     assert.equal(body.usage.total_tokens, 33);
   });
+
+  it('maps ai-sdk cacheReadTokens to Responses cached_tokens', () => {
+    const body = translateNonStreamResponse({
+      responseId: 'r',
+      model: 'm',
+      result: {
+        text: 'ok',
+        toolCalls: [],
+        finishReason: 'stop',
+        totalUsage: {
+          inputTokens: 11,
+          outputTokens: 22,
+          totalTokens: 33,
+          inputTokenDetails: { cacheReadTokens: 7 },
+        },
+      },
+    });
+    assert.deepEqual(body.usage.input_tokens_details, { cached_tokens: 7 });
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────

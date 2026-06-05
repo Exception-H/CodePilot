@@ -195,7 +195,7 @@ Bedrock 模型 ID 有特殊处理：运行时通过 `getBedrockInferenceProfiles
 | 架构风格 | 扁平 if/else，无多态 | Catalog + Resolver + DB，分层抽象 |
 | Provider 数量 | 4 个（firstParty/bedrock/vertex/foundry） | 28+ 个预设 |
 | Provider 选择 | 环境变量，单一 Provider | DB 存储，多 Provider 动态切换 |
-| 协议支持 | anthropic / bedrock / vertex / foundry | + openai-compatible / openrouter / google / gemini-image（7 种） |
+| 协议支持 | anthropic / bedrock / vertex / foundry | + openai-compatible / openai-responses / openrouter / google / gemini-image / openai-image（9 种） |
 | 认证方式 | API Key / Bearer / IAM / Azure AD | + custom_header（4 种 authStyle） |
 | 模型管理 | 静态 per-provider 配置 + 环境变量覆盖 | Catalog 预设 + DB 自定义 + SDK 运行时发现 |
 | 模型 ID 映射 | 内置 `configs.ts` 精确映射（firstParty/bedrock/vertex/foundry） | `upstreamModelId` 别名系统 |

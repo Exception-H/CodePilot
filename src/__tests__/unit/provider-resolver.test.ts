@@ -92,6 +92,15 @@ describe('Provider Catalog', () => {
       assert.equal(custom, undefined, 'custom-openai preset should not exist');
     });
 
+    it('OpenAI Responses preset uses dedicated protocol and user-provided model field', () => {
+      const preset = VENDOR_PRESETS.find(p => p.key === 'openai-responses');
+      assert.ok(preset, 'openai-responses preset not found');
+      assert.equal(preset.protocol, 'openai-responses');
+      assert.equal(preset.authStyle, 'api_key');
+      assert.ok(preset.fields.includes('base_url'), 'should expose base_url field');
+      assert.ok(preset.fields.includes('model_names'), 'should require user-provided model names');
+    });
+
     it('anthropic-thirdparty preset uses anthropic protocol and has env_overrides field', () => {
       const preset = VENDOR_PRESETS.find(p => p.key === 'anthropic-thirdparty');
       assert.ok(preset, 'anthropic-thirdparty preset not found');
@@ -779,6 +788,35 @@ describe('Provider Resolver', () => {
       const config = toAiSdkConfig(resolved);
       assert.equal(config.sdkType, 'openai');
       assert.equal(config.baseUrl, 'https://my-server.com/v1');
+    });
+
+    it('openai-responses protocol → openai SDK Responses API', () => {
+      const resolved: ResolvedProvider = {
+        provider: {
+          id: 'test', name: 'OpenAI Responses', provider_type: 'openai-responses', protocol: 'openai-responses',
+          base_url: 'https://my-server.com/v1', api_key: 'key', is_active: 1, sort_order: 0,
+          extra_env: '{}', headers_json: '{}', env_overrides_json: '', role_models_json: '{}',
+          notes: '', created_at: '', updated_at: '', options_json: '{}',
+        },
+        protocol: 'openai-responses',
+        authStyle: 'api_key',
+        model: 'gpt-test',
+        modelDisplayName: undefined,
+        upstreamModel: undefined,
+        headers: { 'x-test': '1' },
+        envOverrides: {},
+        roleModels: {},
+        hasCredentials: true,
+        availableModels: [],
+        settingSources: ['project', 'local'],
+      };
+
+      const config = toAiSdkConfig(resolved);
+      assert.equal(config.sdkType, 'openai');
+      assert.equal(config.baseUrl, 'https://my-server.com/v1');
+      assert.equal(config.apiKey, 'key');
+      assert.equal(config.useResponsesApi, true);
+      assert.deepEqual(config.headers, { 'x-test': '1' });
     });
 
     it('model override takes precedence', () => {
@@ -1686,6 +1724,13 @@ describe('getProviderCompat tier mapping', () => {
     // from OpenAI tutorials can land here.
     assert.equal(
       getProviderCompat({ provider_type: 'openrouter', base_url: 'https://openrouter.ai/api/v1' }),
+      'codepilot_only',
+    );
+  });
+
+  it('OpenAI Responses provider → codepilot_only', () => {
+    assert.equal(
+      getProviderCompat({ provider_type: 'openai-responses', base_url: 'https://api.openai.com/v1' }),
       'codepilot_only',
     );
   });

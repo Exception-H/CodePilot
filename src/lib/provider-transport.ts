@@ -41,7 +41,7 @@ function inferTransport(resolved: ResolvedProvider): TransportCapability {
   if (protocol === 'vertex') return 'cloud-managed';
 
   // Non-anthropic protocols → standard
-  if (protocol === 'openrouter' || protocol === 'openai-compatible') return 'standard-messages';
+  if (protocol === 'openrouter' || protocol === 'openai-compatible' || protocol === 'openai-responses') return 'standard-messages';
   if (protocol === 'google' || protocol === 'gemini-image') return 'standard-messages';
   if (protocol === 'openai-image') return 'standard-messages';
 

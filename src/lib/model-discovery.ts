@@ -44,6 +44,7 @@ export type DiscoveryClassification =
 
 export type DiscoveryProtocol =
   | 'openai-compatible'
+  | 'openai-responses'
   | 'anthropic'
   | 'openrouter'
   | 'gemini'
@@ -211,6 +212,12 @@ export function classifyProvider(input: Pick<DiscoveryInput, 'protocol' | 'prese
         protocol: 'openai-compatible',
         notes: 'OpenAI-compatible providers conventionally expose GET /v1/models.',
       };
+    case 'openai-responses':
+      return {
+        classification: 'api',
+        protocol: 'openai-responses',
+        notes: 'OpenAI Responses providers conventionally expose GET /v1/models for model discovery.',
+      };
     case 'openai-image':
     case 'gemini-image':
       // Image-generation providers can't be auto-discovered cleanly: the
@@ -333,6 +340,7 @@ export async function discoverModels(input: DiscoveryInput): Promise<DiscoveryRe
         break;
       case 'openrouter':
       case 'openai-compatible':
+      case 'openai-responses':
         probe = await probeOpenAICompat(baseUrl, input.apiKey, input.authStyle, timeoutMs);
         break;
       default:

@@ -90,6 +90,15 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         { status: 400 }
       );
     }
+    if (effectiveProtocol === 'openai-responses' && !mergedBaseUrl?.trim()) {
+      return NextResponse.json<ErrorResponse>(
+        {
+          error: 'OpenAI Responses providers must specify a base URL',
+          code: 'OPENAI_RESPONSES_BASE_URL_REQUIRED',
+        },
+        { status: 400 }
+      );
+    }
     // Same guard for media providers — a PUT that clears base_url on an
     // openai-image/gemini-image row would silently redirect to the official
     // endpoint.

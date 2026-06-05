@@ -29,6 +29,7 @@ interface UsageLite {
   outputTokens?: number;
   totalTokens?: number;
   reasoningTokens?: number;
+  inputTokenDetails?: { cacheReadTokens?: number };
   outputTokenDetails?: { reasoningTokens?: number };
 }
 
@@ -106,11 +107,12 @@ function translateUsage(usage: UsageLite | undefined): ResponsesUsage {
   const input = usage?.inputTokens ?? 0;
   const output = usage?.outputTokens ?? 0;
   const total = usage?.totalTokens ?? input + output;
+  const cached = usage?.inputTokenDetails?.cacheReadTokens;
   const reasoning =
     usage?.outputTokenDetails?.reasoningTokens ?? usage?.reasoningTokens;
   return {
     input_tokens: input,
-    input_tokens_details: null,
+    input_tokens_details: typeof cached === 'number' ? { cached_tokens: cached } : null,
     output_tokens: output,
     output_tokens_details: typeof reasoning === 'number' ? { reasoning_tokens: reasoning } : null,
     total_tokens: total,

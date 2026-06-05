@@ -20,6 +20,7 @@ import { z } from 'zod';
 export type Protocol =
   | 'anthropic'           // Native Anthropic API (official + third-party compatible)
   | 'openai-compatible'   // OpenAI-compatible REST API
+  | 'openai-responses'    // OpenAI Responses API
   | 'openrouter'          // OpenRouter (OpenAI-compatible with extra headers)
   | 'bedrock'             // AWS Bedrock (env-based auth, CLAUDE_CODE_USE_BEDROCK)
   | 'vertex'              // Google Vertex AI (env-based auth, CLAUDE_CODE_USE_VERTEX)
@@ -182,7 +183,7 @@ export const PresetSchema = z.object({
   name: z.string().min(1),
   description: z.string(),
   descriptionZh: z.string(),
-  protocol: z.enum(['anthropic', 'openai-compatible', 'openrouter', 'bedrock', 'vertex', 'google', 'gemini-image', 'openai-image']),
+  protocol: z.enum(['anthropic', 'openai-compatible', 'openai-responses', 'openrouter', 'bedrock', 'vertex', 'google', 'gemini-image', 'openai-image']),
   authStyle: z.enum(['api_key', 'auth_token', 'env_only', 'custom_header']),
   baseUrl: z.string(),
   defaultEnvOverrides: z.record(z.string(), z.string()),
@@ -456,6 +457,27 @@ export const VENDOR_PRESETS: VendorPreset[] = [
     defaultModels: ANTHROPIC_DEFAULT_MODELS,
     fields: ['name', 'api_key', 'base_url', 'model_mapping', 'env_overrides'],
     iconKey: 'anthropic',
+  },
+
+  // ── OpenAI Responses API (generic) ──
+  {
+    key: 'openai-responses',
+    name: 'OpenAI Responses API',
+    description: 'OpenAI Responses-compatible API — provide URL, Key, and model',
+    descriptionZh: 'OpenAI Responses 兼容 API — 填写地址、密钥和模型',
+    protocol: 'openai-responses',
+    authStyle: 'api_key',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultEnvOverrides: {},
+    defaultModels: [],
+    fields: ['name', 'api_key', 'base_url', 'model_names'],
+    iconKey: 'openai',
+    meta: {
+      apiKeyUrl: 'https://platform.openai.com/api-keys',
+      docsUrl: 'https://platform.openai.com/docs/api-reference/responses',
+      billingModel: 'pay_as_you_go',
+      notes: ['第三方服务商需实现 /v1/responses；缓存命中取决于上游是否返回 cached_tokens'],
+    },
   },
 
   // ── OpenRouter ──
@@ -1563,13 +1585,7 @@ export function findMatchingPresetForRecord(record: {
   provider_type: string;
   base_url: string;
 }): VendorPreset | undefined {
-  if (record.base_url) {
-    const exact = VENDOR_PRESETS.find(p => p.baseUrl && p.baseUrl === record.base_url);
-    if (exact) return exact;
-  }
-  if (record.provider_type === 'bedrock') return getPreset('bedrock');
-  if (record.provider_type === 'vertex') return getPreset('vertex');
-  if (record.provider_type === 'openrouter') return getPreset('openrouter');
+  if (record.provider_type === 'openai-responses') return getPreset('openai-responses');
   if (record.provider_type === 'gemini-image') {
     const official = getPreset('gemini-image');
     if (official && record.base_url && record.base_url !== official.baseUrl) {
@@ -1584,6 +1600,17 @@ export function findMatchingPresetForRecord(record: {
     }
     return official;
   }
+  if (record.base_url) {
+    const exact = VENDOR_PRESETS.find(p => {
+      if (!p.baseUrl || p.baseUrl !== record.base_url) return false;
+      if (p.key === 'openai-responses' && record.provider_type !== 'openai-responses') return false;
+      return true;
+    });
+    if (exact) return exact;
+  }
+  if (record.provider_type === 'bedrock') return getPreset('bedrock');
+  if (record.provider_type === 'vertex') return getPreset('vertex');
+  if (record.provider_type === 'openrouter') return getPreset('openrouter');
   // Generic Anthropic-compat with a custom URL (PipeLLM / Aiberm / DeepSeek
   // /anthropic / etc.) — fall back to the `anthropic-thirdparty` preset so
   // they pick up its defaults (sonnet/opus/haiku as enabled baseline).
@@ -1597,6 +1624,7 @@ export function findMatchingPresetForRecord(record: {
 export const VALID_PROTOCOLS = new Set<Protocol>([
   'anthropic',
   'openai-compatible',
+  'openai-responses',
   'openrouter',
   'bedrock',
   'vertex',
@@ -1639,6 +1667,7 @@ export function inferProtocolFromLegacy(
 ): Protocol {
   // Direct type mappings
   if (providerType === 'anthropic') return 'anthropic';
+  if (providerType === 'openai-responses') return 'openai-responses';
   if (providerType === 'openrouter') return 'openrouter';
   if (providerType === 'bedrock') return 'bedrock';
   if (providerType === 'vertex') return 'vertex';
@@ -1730,6 +1759,7 @@ export function findPresetForLegacy(baseUrl: string, providerType: string, proto
   if (providerType === 'bedrock') return VENDOR_PRESETS.find(p => p.key === 'bedrock');
   if (providerType === 'vertex') return VENDOR_PRESETS.find(p => p.key === 'vertex');
   if (providerType === 'openrouter') return VENDOR_PRESETS.find(p => p.key === 'openrouter');
+  if (providerType === 'openai-responses') return VENDOR_PRESETS.find(p => p.key === 'openai-responses');
   // Media provider fallbacks: prefer the third-party preset when baseUrl was
   // provided but didn't match the official host (the exact-match branch above
   // already returned the official preset when baseUrl === official).
@@ -1814,6 +1844,10 @@ export function getDefaultModelsForProvider(
   }
   if (protocol === 'anthropic' || protocol === 'openrouter') {
     return ANTHROPIC_DEFAULT_MODELS;
+  }
+  if (protocol === 'openai-responses') {
+    const p = VENDOR_PRESETS.find(x => x.key === 'openai-responses');
+    return p?.defaultModels ?? [];
   }
   // Media protocols: a third-party provider pointing at a custom proxy URL
   // won't match an exact or fuzzy host, so fall back to the third-party

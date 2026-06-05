@@ -59,9 +59,9 @@ resolve_provider_full() → ProviderDef
 | 定义位置 | `provider-catalog.ts` Protocol type | `providers.py` HermesOverlay.transport |
 | 判断逻辑 | `inferProtocolFromLegacy()` 按 URL/type 推断 | 查表：`HERMES_OVERLAYS[provider_id].transport` |
 
-**CodePilot 的 7 种协议：**
+**CodePilot 的 9 种协议：**
 ```
-anthropic | openai-compatible | openrouter | bedrock | vertex | google | gemini-image
+anthropic | openai-compatible | openai-responses | openrouter | bedrock | vertex | google | gemini-image | openai-image
 ```
 
 **Hermes 的 3 种传输：**

@@ -112,6 +112,7 @@ function toQuickPreset(vp: VendorPreset): QuickPreset {
     descriptionZh: vp.descriptionZh,
     icon: resolveIcon(vp.iconKey),
     provider_type: vp.protocol === 'openrouter' ? 'openrouter'
+      : vp.protocol === 'openai-responses' ? 'openai-responses'
       : vp.protocol === 'bedrock' ? 'bedrock'
       : vp.protocol === 'vertex' ? 'vertex'
       : vp.protocol === 'gemini-image' ? 'gemini-image'
@@ -174,12 +175,9 @@ export function getOpenAIImageModel(provider: ApiProvider): string {
 // ---------------------------------------------------------------------------
 
 export function findMatchingPreset(provider: ApiProvider): QuickPreset | undefined {
-  // Exact base_url match (most specific)
-  if (provider.base_url) {
-    const match = QUICK_PRESETS.find(p => p.base_url && p.base_url === provider.base_url);
-    if (match) return match;
-  }
-  // Type-based fallback for known types
+  // Type-based fallback for known types whose official base_url may be shared
+  // across protocols (OpenAI Responses and GPT Image both use /v1).
+  if (provider.provider_type === "openai-responses") return QUICK_PRESETS.find(p => p.key === "openai-responses");
   if (provider.provider_type === "bedrock") return QUICK_PRESETS.find(p => p.key === "bedrock");
   if (provider.provider_type === "vertex") return QUICK_PRESETS.find(p => p.key === "vertex");
   if (provider.provider_type === "openrouter") return QUICK_PRESETS.find(p => p.key === "openrouter");
@@ -199,6 +197,15 @@ export function findMatchingPreset(provider: ApiProvider): QuickPreset | undefin
       return QUICK_PRESETS.find(p => p.key === "openai-image-thirdparty");
     }
     return official;
+  }
+  // Exact base_url match (most specific for protocols without shared URLs)
+  if (provider.base_url) {
+    const match = QUICK_PRESETS.find(p => {
+      if (!p.base_url || p.base_url !== provider.base_url) return false;
+      if (p.key === "openai-responses" && provider.provider_type !== "openai-responses") return false;
+      return true;
+    });
+    if (match) return match;
   }
   if (provider.provider_type === "anthropic" && provider.base_url === "https://api.anthropic.com") {
     return QUICK_PRESETS.find(p => p.key === "anthropic-official");

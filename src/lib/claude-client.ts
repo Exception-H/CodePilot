@@ -2334,12 +2334,7 @@ export interface ConnectionTestResult {
   };
 }
 
-/**
- * Test a provider connection by sending a direct HTTP request to the API endpoint.
- * Bypasses the Claude Code SDK subprocess entirely to avoid false positives
- * from keychain/OAuth credentials leaking into the test.
- */
-export async function testProviderConnection(config: {
+type ProviderConnectionTestConfig = {
   apiKey: string;
   baseUrl: string;
   protocol: string;
@@ -2349,7 +2344,14 @@ export async function testProviderConnection(config: {
   presetKey?: string;
   providerName?: string;
   providerMeta?: { apiKeyUrl?: string; docsUrl?: string; pricingUrl?: string };
-}): Promise<ConnectionTestResult> {
+};
+
+/**
+ * Test a provider connection by sending a direct HTTP request to the API endpoint.
+ * Bypasses the Claude Code SDK subprocess entirely to avoid false positives
+ * from keychain/OAuth credentials leaking into the test.
+ */
+export async function testProviderConnection(config: ProviderConnectionTestConfig): Promise<ConnectionTestResult> {
   const { getPreset, findPresetForLegacy } = await import('./provider-catalog');
 
   // Look up preset for default model
@@ -2380,6 +2382,10 @@ export async function testProviderConnection(config: {
   // which is enough to verify that the key reaches the right service).
   if (config.protocol === 'openai-image' || config.protocol === 'gemini-image') {
     return testMediaProviderConnection(config);
+  }
+
+  if (config.protocol === 'openai-responses') {
+    return testOpenAIResponsesProviderConnection(config, model);
   }
 
   // Reject third-party / custom Anthropic providers without a base URL.
@@ -2504,13 +2510,44 @@ export async function testProviderConnection(config: {
  * media configuration no longer reports a false failure because it never
  * had /v1/messages to hit.
  */
-async function testMediaProviderConnection(config: {
-  apiKey: string;
-  baseUrl: string;
-  protocol: string;
-  providerName?: string;
-  providerMeta?: { apiKeyUrl?: string; docsUrl?: string; pricingUrl?: string };
-}): Promise<ConnectionTestResult> {
+async function testOpenAIResponsesProviderConnection(
+  config: ProviderConnectionTestConfig,
+  model: string,
+): Promise<ConnectionTestResult> {
+  const DEFAULT_OPENAI_BASE = 'https://api.openai.com/v1';
+  const base = normaliseOpenAIBaseUrl(config.baseUrl || DEFAULT_OPENAI_BASE);
+  const apiUrl = `${base}/responses`;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${config.apiKey}`,
+  };
+  const body = JSON.stringify({
+    model,
+    input: 'ping',
+    max_output_tokens: 1,
+    store: false,
+  });
+
+  return runConnectionProbe({
+    url: apiUrl,
+    method: 'POST',
+    headers,
+    body,
+    providerName: config.providerName,
+    baseUrl: config.baseUrl,
+    providerMeta: config.providerMeta,
+  });
+}
+
+function normaliseOpenAIBaseUrl(baseUrl: string): string {
+  const trimmed = baseUrl.replace(/\/+$/, '');
+  if (!trimmed) return 'https://api.openai.com/v1';
+  if (trimmed.endsWith('/responses')) return trimmed.slice(0, -'/responses'.length);
+  if (trimmed.endsWith('/v1')) return trimmed;
+  return `${trimmed}/v1`;
+}
+
+async function testMediaProviderConnection(config: ProviderConnectionTestConfig): Promise<ConnectionTestResult> {
   const DEFAULT_OPENAI_BASE = 'https://api.openai.com/v1';
   const DEFAULT_GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
   const trimmed = (config.baseUrl || '').replace(/\/+$/, '');
@@ -2528,11 +2565,35 @@ async function testMediaProviderConnection(config: {
     apiUrl = `${base}/models?key=${encodeURIComponent(config.apiKey)}`;
   }
 
+  return runConnectionProbe({
+    url: apiUrl,
+    method: 'GET',
+    headers,
+    providerName: config.providerName,
+    baseUrl: config.baseUrl,
+    providerMeta: config.providerMeta,
+  });
+}
+
+async function runConnectionProbe(args: {
+  url: string;
+  method: 'GET' | 'POST';
+  headers: Record<string, string>;
+  body?: string;
+  providerName?: string;
+  baseUrl: string;
+  providerMeta?: { apiKeyUrl?: string; docsUrl?: string; pricingUrl?: string };
+}): Promise<ConnectionTestResult> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
   try {
-    const response = await fetch(apiUrl, { method: 'GET', headers, signal: controller.signal });
+    const response = await fetch(args.url, {
+      method: args.method,
+      headers: args.headers,
+      ...(args.body ? { body: args.body } : {}),
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
 
     if (response.ok) return { success: true };
@@ -2542,9 +2603,9 @@ async function testMediaProviderConnection(config: {
 
     const classified = classifyError({
       error: new Error(`HTTP ${response.status}: ${errorBody.slice(0, 500)}`),
-      providerName: config.providerName,
-      baseUrl: config.baseUrl,
-      providerMeta: config.providerMeta,
+      providerName: args.providerName,
+      baseUrl: args.baseUrl,
+      providerMeta: args.providerMeta,
     });
 
     return {
@@ -2560,9 +2621,9 @@ async function testMediaProviderConnection(config: {
     clearTimeout(timeoutId);
     const classified = classifyError({
       error: err,
-      providerName: config.providerName,
-      baseUrl: config.baseUrl,
-      providerMeta: config.providerMeta,
+      providerName: args.providerName,
+      baseUrl: args.baseUrl,
+      providerMeta: args.providerMeta,
     });
     return {
       success: false,

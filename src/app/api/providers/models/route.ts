@@ -3,7 +3,7 @@ import { getAllProviders, getDefaultProviderId, setDefaultProviderId, getProvide
 import { getContextWindow } from '@/lib/model-context';
 import { getDefaultModelsForProvider, getEffectiveProviderProtocol, findPresetForLegacy } from '@/lib/provider-catalog';
 import type { Protocol } from '@/lib/provider-catalog';
-import type { ErrorResponse, ProviderModelGroup } from '@/types';
+import type { ErrorResponse, ProviderModel, ProviderModelGroup } from '@/types';
 import { getOAuthStatus } from '@/lib/openai-oauth-manager';
 import {
   getProviderCompat,
@@ -84,6 +84,10 @@ function deduplicateModels(models: ModelEntry[]): ModelEntry[] {
     }
   }
   return result;
+}
+
+function isUserHiddenModel(row: Pick<ProviderModel, 'enable_source' | 'user_edited'>): boolean {
+  return row.enable_source === 'manual_hidden' || row.user_edited === 1;
 }
 
 /** Media-only provider protocols — skip in chat model selector */
@@ -184,6 +188,7 @@ export async function GET(request: NextRequest) {
       //    rows aren't re-added by the catalog fallback below.
       const dbModels: { value: string; label: string; upstreamModelId?: string; capabilities?: Record<string, unknown>; variants?: Record<string, unknown> }[] = [];
       const dbHiddenIds = new Set<string>();
+      const dbUserHiddenIds = new Set<string>();
       let dbHasAnyRow = false;
       // Track the most-recent `last_refreshed_at` across rows so the Provider
       // card can show "刷新于 N 分钟前" — the user needs to tell whether a
@@ -198,6 +203,9 @@ export async function GET(request: NextRequest) {
           }
           if (m.enabled === 0) {
             dbHiddenIds.add(m.model_id);
+            if (isUserHiddenModel(m)) {
+              dbUserHiddenIds.add(m.model_id);
+            }
             continue;
           }
           let caps: Record<string, unknown> | undefined;
@@ -268,9 +276,11 @@ export async function GET(request: NextRequest) {
       }
 
       // Inject models from role_models_json into the list if not already
-      // present — but skip ids the user has explicitly hidden in Settings >
-      // Models. Without this guard, hiding a role/default model on the
-      // Models page wouldn't actually remove it from the chat picker.
+      // present. Only skip ids the user has explicitly hidden in Settings >
+      // Models. A system-managed `enabled=0 / enable_source=discovered`
+      // row just means the discovery pass didn't recommend it by default;
+      // it must not suppress a role/default model the user saved on the
+      // provider form.
       try {
         const rm = JSON.parse(provider.role_models_json || '{}');
         const roleEntries: { id: string; role: string }[] = [];
@@ -280,7 +290,7 @@ export async function GET(request: NextRequest) {
           }
         }
         for (const entry of roleEntries) {
-          if (dbHiddenIds.has(entry.id)) continue;
+          if (dbUserHiddenIds.has(entry.id)) continue;
           if (!rawModels.some(m => m.value === entry.id || m.upstreamModelId === entry.id)) {
             const label = entry.role === 'default' ? entry.id : `${entry.id} (${entry.role})`;
             rawModels.unshift({ value: entry.id, label });
@@ -295,7 +305,7 @@ export async function GET(request: NextRequest) {
         const envOverrides = provider.env_overrides_json || provider.extra_env || '{}';
         const envObj = JSON.parse(envOverrides);
         const envModelId = envObj.ANTHROPIC_MODEL;
-        if (envModelId && !dbHiddenIds.has(envModelId) && !rawModels.some(m => m.value === envModelId || m.upstreamModelId === envModelId)) {
+        if (envModelId && !dbUserHiddenIds.has(envModelId) && !rawModels.some(m => m.value === envModelId || m.upstreamModelId === envModelId)) {
           rawModels.unshift({ value: envModelId, label: envModelId });
         }
       } catch { /* ignore */ }
